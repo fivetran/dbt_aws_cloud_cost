@@ -32,4 +32,6 @@ test_scenarios:
   - name: "Empty strings in numeric columns"
     vars:
       aws_cloud_cost_report_identifier: aws_cost_report_empty_strings
+      aws_cloud_cost_test_empty_strings: true
     include_incremental: false
+    include_dbt_seed: true

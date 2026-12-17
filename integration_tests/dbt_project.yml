@@ -20,7 +20,9 @@ vars:
         # database is target by default
 
 models:
-  +pre-hook: "{{ 'set spark.sql.ansi.enabled = true' if target.name == 'databricks' else '' }}"
+  # ANSI mode on the Databricks cluster target for the empty-string scenario only, so the cast
+  # fails the way it does on Databricks SQL warehouses and DBR 17+.
+  +pre-hook: "{{ 'set spark.sql.ansi.enabled = true' if target.name == 'databricks' and var('aws_cloud_cost_test_empty_strings', false) else '' }}"
   +persist_docs:
     relation: true
     columns: "{{ false if target.type in ('databricks') else true }}"
@@ -40,7 +42,9 @@ seeds:
         bill_bill_type: "{{ 'string' if target.name in ['bigquery','spark', 'databricks'] else 'varchar' }}"
     # Mimics a file connector landing empty CSV fields as '' in string columns.
     # Seeds load "" as NULL, so a post-hook swaps the EMPTY placeholder for ''.
+    # Only loaded by the "Empty strings in numeric columns" scenario.
     aws_cost_report_empty_strings:
+      +enabled: "{{ var('aws_cloud_cost_test_empty_strings', false) }}"
       +quote_columns: false
       +column_types:
         line_item_usage_start_date: timestamp
