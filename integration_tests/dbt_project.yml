@@ -1,5 +1,5 @@
 name: 'aws_cloud_cost_integration_tests'
-version: '0.5.0'
+version: '0.5.1'
 config-version: 2
 
 profile: 'integration_tests'
@@ -20,6 +20,9 @@ vars:
         # database is target by default
 
 models:
+  # ANSI mode on the Databricks cluster target for the empty-string scenario only, so the cast
+  # fails the way it does on Databricks SQL warehouses and DBR 17+.
+  +pre-hook: "{{ 'set spark.sql.ansi.enabled = true' if target.name == 'databricks' and var('aws_cloud_cost_test_empty_strings', false) else '' }}"
   +persist_docs:
     relation: true
     columns: "{{ false if target.type in ('databricks') else true }}"
@@ -37,6 +40,63 @@ seeds:
         bill_billing_period_start_date: timestamp
         bill_billing_period_end_date: timestamp
         bill_bill_type: "{{ 'string' if target.name in ['bigquery','spark', 'databricks'] else 'varchar' }}"
+    # Mimics a file connector landing empty CSV fields as '' in string columns.
+    # Seeds load "" as NULL, so a post-hook swaps the EMPTY placeholder for ''.
+    # Only loaded by the "Empty strings in numeric columns" scenario.
+    aws_cost_report_empty_strings:
+      +enabled: "{{ var('aws_cloud_cost_test_empty_strings', false) }}"
+      +quote_columns: false
+      +column_types:
+        line_item_usage_start_date: timestamp
+        line_item_usage_end_date: timestamp
+        bill_billing_period_start_date: timestamp
+        bill_billing_period_end_date: timestamp
+        reservation_amortized_upfront_cost_for_usage: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_amortized_upfront_fee_for_billing_period: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_effective_cost: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_normalized_units_per_reservation: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_number_of_reservations: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_recurring_fee_for_usage: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_total_reserved_normalized_units: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_total_reserved_units: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_units_per_reservation: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_unused_amortized_upfront_fee_for_billing_period: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_unused_normalized_unit_quantity: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_unused_quantity: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_unused_recurring_fee: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        reservation_upfront_value: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_amortized_upfront_commitment_for_billing_period: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_recurring_commitment_for_billing_period: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_savings_plan_effective_cost: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_savings_plan_rate: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_total_commitment_to_date: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+        savings_plan_used_commitment: "{{ 'string' if target.type in ['bigquery','spark','databricks'] else 'varchar' }}"
+      +post-hook: >
+        {%- set numeric_columns = [
+          'reservation_amortized_upfront_cost_for_usage',
+          'reservation_amortized_upfront_fee_for_billing_period',
+          'reservation_effective_cost',
+          'reservation_normalized_units_per_reservation',
+          'reservation_number_of_reservations',
+          'reservation_recurring_fee_for_usage',
+          'reservation_total_reserved_normalized_units',
+          'reservation_total_reserved_units',
+          'reservation_units_per_reservation',
+          'reservation_unused_amortized_upfront_fee_for_billing_period',
+          'reservation_unused_normalized_unit_quantity',
+          'reservation_unused_quantity',
+          'reservation_unused_recurring_fee',
+          'reservation_upfront_value',
+          'savings_plan_amortized_upfront_commitment_for_billing_period',
+          'savings_plan_recurring_commitment_for_billing_period',
+          'savings_plan_savings_plan_effective_cost',
+          'savings_plan_savings_plan_rate',
+          'savings_plan_total_commitment_to_date',
+          'savings_plan_used_commitment'
+        ] -%}
+        update {{ this }} set
+        {%- for col in numeric_columns %} {{ col }} = case when {{ col }} = 'EMPTY' then '' else {{ col }} end{{ ',' if not loop.last }}{% endfor %}
+        where 1 = 1
 flags:
   send_anonymous_usage_stats: False
   use_colors: True

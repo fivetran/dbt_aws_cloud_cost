@@ -1,0 +1,18 @@
+version: 0.5.1-a1
+pr_number: 24
+is_breaking: false
+bug_fixes:
+- description: Fixes `aws_cloud_cost__daily_overview` failing with a cast error (for
+    example `CAST_INVALID_INPUT` on Databricks) when numeric Cost and Usage Report columns
+    are stored as strings and contain empty strings. `stg_aws_cloud_cost__report` now
+    turns empty strings into NULL and casts these columns to their numeric type before
+    aggregation. Numeric columns that are already typed are unchanged.
+- description: Fixes `max()` and `min()` in `aws_cloud_cost__daily_overview` comparing
+    string-typed numeric columns as text, which could return the wrong value (for example
+    `9` instead of `10`). They now compare numbers.
+under_the_hood:
+- description: Adds the `aws_cloud_cost_fill_staging_columns` macro, which wraps `fivetran_utils.fill_staging_columns`
+    to handle string-typed numeric columns.
+- description: Adds an `Empty strings in numeric columns` integration test scenario and
+    `aws_cost_report_empty_strings` seed. The scenario enables ANSI mode on Databricks.
+date: '2026-12-17'

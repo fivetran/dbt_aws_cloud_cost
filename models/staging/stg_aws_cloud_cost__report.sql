@@ -9,7 +9,7 @@ fields as (
 
     select
         {{
-            fivetran_utils.fill_staging_columns(
+            aws_cloud_cost.aws_cloud_cost_fill_staging_columns(
                 source_columns=adapter.get_columns_in_relation(ref('stg_aws_cloud_cost__report_base')),
                 staging_columns=get_aws_cloud_cost_report_columns()
             )
